@@ -1,0 +1,17 @@
+# PostgreSQL dedicado ao histórico do test-frontend (traces)
+# Uso: cd test-frontend/server && docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: drwell-test-traces-db
+    environment:
+      POSTGRES_USER: drwell
+      POSTGRES_PASSWORD: drwell
+      POSTGRES_DB: drwell_traces
+    ports:
+      - "5433:5432"
+    volumes:
+      - drwell_traces_data:/var/lib/postgresql/data
+
+volumes:
+  drwell_traces_data:

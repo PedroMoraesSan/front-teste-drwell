@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DrWell — console de API</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="bar">
+      <h1>DrWell · console de API</h1>
+      <p class="hint">
+        Base URL + token (Sanctum). <strong>Trace API</strong> (Node+Postgres em <code style="color:#8a8a8a">test-frontend/server</code>) grava histórico local.
+        <kbd style="border:1px solid #333;padding:0 3px;border-radius:2px">⌘/Ctrl</kbd>+<kbd style="border:1px solid #333;padding:0 3px;border-radius:2px">Enter</kbd> envia o pedido.
+        CORS: sirva esta pasta (ex. <code style="color:#8a8a8a">npx serve test-frontend</code>) e permita a origem na API Laravel.
+      </p>
+      <div class="bar__row">
+        <label for="baseUrl">Base</label>
+        <input class="grow" type="url" id="baseUrl" placeholder="http://127.0.0.1:8000" autocomplete="url" />
+        <div class="actions">
+          <button type="button" id="saveCfg">Gravar</button>
+        </div>
+      </div>
+      <div class="bar__row">
+        <label for="token">Token</label>
+        <input class="grow" type="text" id="token" placeholder="Bearer (cole após login)" spellcheck="false" autocomplete="off" />
+      </div>
+      <div class="bar__row">
+        <label for="loginEmail">E-mail</label>
+        <input class="grow" type="text" id="loginEmail" placeholder="admin@mtechsp.com.br" />
+        <label for="loginPass">Senha</label>
+        <input class="grow" type="password" id="loginPass" placeholder="••••••••" style="max-width: 12rem" />
+        <div class="actions">
+          <button type="button" id="doLogin">POST /api/login</button>
+        </div>
+      </div>
+      <div class="bar__row">
+        <label for="traceApiUrl">Trace API</label>
+        <input class="grow" type="url" id="traceApiUrl" placeholder="http://127.0.0.1:3751" title="Serviço Node + Postgres (pasta test-frontend/server)" />
+        <label class="bar__check"><input type="checkbox" id="saveTrace" checked /> Gravar no PG</label>
+        <label class="bar__check"><input type="checkbox" id="maskSensitive" checked /> Mascarar senhas no trace</label>
+        <div class="actions">
+          <button type="button" id="testTraceHealth">Testar /health</button>
+        </div>
+      </div>
+    </header>
+    <div class="main">
+      <aside class="catalog">
+        <div class="catalog__header">Catálogo</div>
+        <div class="catalog__search">
+          <input type="search" id="catalogQ" placeholder="filtrar…" autocomplete="off" />
+        </div>
+        <div class="catalog__scroll" id="catalogItems"></div>
+        <p class="foot">Ajuste o path <code style="color:#5a5a5a">:id</code> (ex. <code style="color:#5a5a5a">…/users/1</code>) conforme a sua base.</p>
+      </aside>
+      <section class="workspace">
+        <div class="req">
+          <div class="req__row">
+            <select class="method" id="method" aria-label="Método HTTP">
+              <option>GET</option>
+              <option>POST</option>
+              <option>PUT</option>
+              <option>PATCH</option>
+              <option>DELETE</option>
+            </select>
+            <input class="path-input" type="text" id="path" placeholder="/api/admin/users" spellcheck="false" />
+            <button type="button" id="send">Enviar</button>
+            <button type="button" id="clearOut">Limpar resposta</button>
+          </div>
+          <div class="req__opts">
+            <label><input type="checkbox" id="useAuth" checked /> Authorization: Bearer</label>
+          </div>
+          <div class="req__body">
+            <span class="req__body-label" id="label-body">Corpo (JSON)</span>
+            <textarea id="body" placeholder="{}" aria-labelledby="label-body"></textarea>
+          </div>
+        </div>
+        <div class="res">
+          <div class="res__meta" id="outMeta">—</div>
+          <pre id="outBody"></pre>
+        </div>
+        <div class="history" id="historyPanel">
+          <div class="history__bar">
+            <span>Histórico (PostgreSQL)</span>
+            <div class="history__actions">
+              <button type="button" id="refreshHistory">Atualizar</button>
+              <button type="button" id="clearAllHistory" title="TRUNCATE na base">Apagar tudo</button>
+            </div>
+          </div>
+          <div class="history__filters">
+            <input type="search" id="historySearch" class="history__search" placeholder="Buscar path, método, id, erro…" autocomplete="off" aria-label="Filtrar histórico" />
+            <button type="button" id="historySearchBtn" class="history__search-btn">Buscar</button>
+          </div>
+          <p class="history__hint" id="historyHint">Configure Trace API, suba o <code>server</code> e o Docker Postgres.</p>
+          <div class="history__table-wrap">
+            <table class="history__table" aria-label="Traces">
+              <thead>
+                <tr>
+                  <th>id</th>
+                  <th>quando</th>
+                  <th>método</th>
+                  <th>path</th>
+                  <th>st</th>
+                  <th>ms</th>
+                </tr>
+              </thead>
+              <tbody id="historyTbody"></tbody>
+            </table>
+          </div>
+          <div class="history__more">
+            <button type="button" id="historyLoadMore" class="history__more-btn" hidden>Carregar mais</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="modal" id="traceModal" hidden aria-hidden="true">
+    <div class="modal__backdrop" id="traceModalBackdrop" tabindex="-1"></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="traceModalTitle">
+      <div class="modal__head">
+        <h2 class="modal__title" id="traceModalTitle">Trace</h2>
+        <div class="modal__head-actions">
+          <button type="button" id="traceModalDelete">Apagar registo</button>
+          <button type="button" id="traceModalClose">Fechar</button>
+        </div>
+      </div>
+      <p class="modal__meta" id="traceModalMeta"></p>
+      <div class="modal__cols">
+        <div class="modal__col">
+          <div class="modal__col-title">Pedido</div>
+          <div class="modal__scroll">
+            <pre class="modal__pre" id="traceModalReq"></pre>
+          </div>
+        </div>
+        <div class="modal__col">
+          <div class="modal__col-title">Resposta / erro</div>
+          <div class="modal__scroll">
+            <pre class="modal__pre" id="traceModalRes"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
